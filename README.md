@@ -115,7 +115,7 @@ kubectl apply -f k8s/cronjob.yaml
 
 ## Harbor ???
 
-- ??? ??: `harbor.local/library/pod-rebalancer:latest`
+- ??? ??: `harbor.local/manager/pod-rebalancer:latest`
 - ?? ?? ??: `192.168.219.211`
 - `scripts/push_to_harbor.py`? ?? Docker ?? ? Harbor? push
 

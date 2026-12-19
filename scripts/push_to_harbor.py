@@ -16,7 +16,7 @@ HARBOR_USER = os.environ["HARBOR_USER"]
 HARBOR_PASSWORD = os.environ["HARBOR_PASSWORD"]
 
 REMOTE_BUILD_DIR = os.environ.get("REMOTE_BUILD_DIR", "/tmp/pod-rebalancer-build")
-IMAGE_NAME = os.environ.get("IMAGE_NAME", "harbor.local/library/pod-rebalancer:latest")
+IMAGE_NAME = os.environ.get("IMAGE_NAME", "harbor.local/manager/pod-rebalancer:latest")
 DOCKERFILE_PATH = os.environ.get("DOCKERFILE_PATH", "Dockerfile")
 
 

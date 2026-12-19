@@ -18,7 +18,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: pod-rebalancer
-              image: harbor.local/library/pod-rebalancer:latest
+              image: harbor.local/manager/pod-rebalancer@sha256:4267e7259545fca10a6cb88c8735143157134ea41464fabeb5867f8315b3be64
               imagePullPolicy: Always
               envFrom:
                 - configMapRef:
