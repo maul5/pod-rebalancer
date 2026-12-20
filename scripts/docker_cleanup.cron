@@ -1,0 +1,2 @@
+# .211 jt user crontab. Shared lock with disk_snapshot.py. No k3s job invocation.
+45 * * * * /usr/bin/flock -n /home/jt/pod-rebalancer/disk.lock /usr/bin/python3 -B /home/jt/pod-rebalancer/scripts/docker_cleanup.py --apply 2>&1 | /usr/bin/logger -t pod-rebalancer-docker
