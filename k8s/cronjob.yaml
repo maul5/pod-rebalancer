@@ -18,8 +18,15 @@ spec:
           restartPolicy: Never
           containers:
             - name: pod-rebalancer
-              image: harbor.local/manager/pod-rebalancer@sha256:4267e7259545fca10a6cb88c8735143157134ea41464fabeb5867f8315b3be64
+              image: harbor.local/manager/pod-rebalancer@sha256:e74c33ce06603a3e5e50b2d27af2ee640d4826300e82dd1460ceb6b065054d43
               imagePullPolicy: Always
+              env:
+                - name: DISK_SNAPSHOT
+                  valueFrom:
+                    configMapKeyRef:
+                      name: pod-rebalancer-disk
+                      key: DISK_SNAPSHOT
+                      optional: true
               envFrom:
                 - configMapRef:
                     name: pod-rebalancer-config

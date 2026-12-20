@@ -1,0 +1,2 @@
+# .211 jt user crontab, UTC host only. 00:59, 08:59, 16:59 Asia/Seoul.
+59 7,15,23 * * * PATH=/usr/local/bin:/usr/bin:/bin /usr/bin/flock -n /home/jt/pod-rebalancer/disk.lock /usr/bin/python3 -B /home/jt/pod-rebalancer/scripts/disk_snapshot.py 2>&1 | /usr/bin/logger -t pod-rebalancer-disk
