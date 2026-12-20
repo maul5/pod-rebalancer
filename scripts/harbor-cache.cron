@@ -1,0 +1,1 @@
+59 7,15,23 * * * root /usr/bin/flock -n /run/pod-rebalancer-apt.lock /usr/local/sbin/pod-rebalancer-apt 2>&1 | /usr/bin/logger -t pod-rebalancer-apt

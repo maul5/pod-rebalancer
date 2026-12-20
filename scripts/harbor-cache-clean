@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+before=$(df -B1 --output=avail / | tail -1)
+# Only obsolete downloaded packages, never installed packages or Harbor data.
+apt-get -o DPkg::Lock::Timeout=5 autoclean
+after=$(df -B1 --output=avail / | tail -1)
+echo "cleanup=done free_bytes=$after delta_bytes=$((after-before))"
