@@ -18,7 +18,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: pod-rebalancer
-              image: harbor.local/manager/pod-rebalancer@sha256:e74c33ce06603a3e5e50b2d27af2ee640d4826300e82dd1460ceb6b065054d43
+              image: harbor.local/manager/pod-rebalancer@sha256:0e93dcc67a4053db00db8a338a94d30dd20f4e2c3eb32c078320e83266819360
               imagePullPolicy: Always
               env:
                 - name: DISK_SNAPSHOT
