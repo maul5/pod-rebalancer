@@ -35,17 +35,19 @@ def disk_lines():
             yield f"{label} 확인 불가"
 
 
-def send_telegram(result: RebalanceResult) -> None:
-    """Telegram ??? ?? ??? ???. ???? Job ??? ??? ??? ???."""
-
-    if not settings.telegram_bot_token or not settings.telegram_chat_id:
-        return
-
+def rebalance_message(result: RebalanceResult, failed=False) -> str:
+    timeout = any(item.status == "timeout" for item in result.skipped)
+    level = "긴급" if failed else "주의" if timeout else "정보"
+    kind = "재배치 장애" if failed else "Pod 재배치"
+    action = "Job 로그와 노드 cordon 상태 확인" if failed else (
+        "교체 Pod Ready 확인" if timeout else "추가 조치 없음")
+    environment = os.getenv("ALERT_ENV", "운영")
     moved_lines = [f"- {item.pod_name} ({item.deployment_name}): {item.message}" for item in result.moved] or ['- none']
     skipped_lines = [f"- {item.pod_name} ({item.deployment_name}): {item.message}" for item in result.skipped] or ['- none']
     message = '\n'.join(
         [
-            '[pod-rebalancer]',
+            f'[pod-rebalancer][{kind}][{environment}][{level}]',
+            f'대상 {settings.namespace} / {result.worst_node or "노드 미확정"} · {action}',
             f'namespace: {settings.namespace}',
             f'worst node: {result.worst_node or "n/a"}',
             f'max move: {result.max_move}',
@@ -53,11 +55,21 @@ def send_telegram(result: RebalanceResult) -> None:
             *moved_lines,
             'skipped:',
             *skipped_lines,
-            "디스크 점검",
+            f"[pod-rebalancer][디스크 점검][{environment}] 여유 20% 미만 시 점검",
             *disk_lines(),
         ]
     )
 
+    return message
+
+
+def send_telegram(result: RebalanceResult, failed=False) -> None:
+    deliver(rebalance_message(result, failed))
+
+
+def deliver(message: str) -> bool:
+    if not settings.telegram_bot_token or not settings.telegram_chat_id:
+        return False
     try:
         response = requests.post(
             f"https://api.telegram.org/bot{settings.telegram_bot_token}/sendMessage",
@@ -65,5 +77,7 @@ def send_telegram(result: RebalanceResult) -> None:
             timeout=10,
         )
         response.raise_for_status()
-    except RequestException as error:
+        return response.json().get("ok") is True
+    except (RequestException, ValueError, AttributeError) as error:
         print(f'telegram warning: {type(error).__name__}')
+        return False

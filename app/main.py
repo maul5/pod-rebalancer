@@ -56,19 +56,19 @@ def main() -> int:
 
     # ??? ??? ?????? ??? ??? ??? ?? ????
     # ????? ???.
-    service = RebalanceService(KubectlMetricsGateway(), KubeApiGateway())
     try:
+        service = RebalanceService(KubectlMetricsGateway(), KubeApiGateway())
         result = service.run()
         _print_result(result)
         send_telegram(result)
         return 0
     except KubectlError as error:
         print(f'kubectl error: {error}', file=sys.stderr)
-        send_telegram(result)
+        send_telegram(result, failed=True)
         return 1
     except Exception as error:  # pragma: no cover
         print(f'unexpected error: {error}', file=sys.stderr)
-        send_telegram(result)
+        send_telegram(result, failed=True)
         return 1
 
 
