@@ -9,6 +9,7 @@ class Maintenance(unittest.TestCase):
         self.usage = patch.object(dc, "usage", return_value=(71, 100)).start()
         self.busy = patch.object(dc, "busy", return_value=False).start()
         self.run = patch.object(dc, "run").start()
+        self.dev = patch.object(dc, "dev_candidates", return_value=[]).start()
         self.addCleanup(patch.stopall)
 
     def test_wrong_server(self):
@@ -71,6 +72,55 @@ class Maintenance(unittest.TestCase):
         self.run.return_value = ""
         self.assertEqual(dc.maintain(True)["status"], "nothing_to_do")
         self.assertEqual(self.run.call_count, 1)
+
+
+class DevelopmentCopies(unittest.TestCase):
+    repo = "harbor.local/health/healthflow-backend"
+    digest = "sha256:" + "a" * 64
+    tag = repo + ":dev-old"
+    row = (1, tag, digest, "old")
+
+    def test_retention_and_scope(self):
+        rows = [f"{self.repo} dev-{i} {self.digest} id{i} 2026-12-{i:02} 12:00:00 +0000 UTC"
+                for i in range(1, 7)]
+        rows += [rows[0].replace("dev-1", "oper-1"),
+                 rows[0].replace("health/", "other/"),
+                 rows[0].replace(self.digest, "<none>")]
+        with patch.object(dc, "run", return_value="\n".join(rows)), \
+                patch.object(dc, "container_images", return_value={"id2"}):
+            self.assertEqual([x[-1] for x in dc.dev_candidates(1800000000)], ["id3"])
+
+    def test_young_images(self):
+        rows = [f"{self.repo} dev-{i} {self.digest} id{i} 2026-12-01 12:0{i}:00 +0000 UTC"
+                for i in range(4)]
+        now = dc.dt.datetime(2026, 12, 2, 11, tzinfo=dc.dt.timezone.utc).timestamp()
+        with patch.object(dc, "run", return_value="\n".join(rows)), \
+                patch.object(dc, "container_images", return_value=set()):
+            self.assertEqual(dc.dev_candidates(now), [])
+
+    def test_harbor_and_local_identity(self):
+        remote = dc.json.dumps({"Descriptor": {"digest": self.digest}})
+        local = f'old ["{self.tag}"] ["{self.repo}@{self.digest}"]'
+        for replies, expected in (([remote, local], True), (["{}"], False),
+                ([remote.replace("aaa", "bbb")], False), ([OSError()], False),
+                ([remote, local.replace("old ", "new ")], False),
+                ([remote, local.replace('["harbor', '["extra","harbor')], False)):
+            with patch.object(dc, "run", side_effect=replies):
+                self.assertEqual(dc.verified_copy(self.tag, self.digest, "old"), expected)
+
+    def test_deletion_guards(self):
+        for apply, verified, active, changed, removed in (
+                (False, True, False, False, 0), (True, False, False, False, 0),
+                (True, True, True, False, 0), (True, True, False, True, 0),
+                (True, True, False, False, 1)):
+            with patch.object(dc, "dev_candidates", side_effect=[[self.row], [] if changed else [self.row]]), \
+                    patch.object(dc, "verified_copy", return_value=verified), \
+                    patch.object(dc, "busy", side_effect=[False, active]), patch.object(dc, "run") as run:
+                self.assertEqual(dc.dev_cleanup(1800000000, apply)["dev_removed"], removed)
+                if removed:
+                    run.assert_called_once_with(*dc.DOCKER, "image", "rm", "--no-prune", self.tag, timeout=60)
+                else:
+                    run.assert_not_called()
 
 
 if __name__ == "__main__":

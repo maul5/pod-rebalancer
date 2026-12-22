@@ -24,3 +24,14 @@ crontab -l, journalctl -t pod-rebalancer-disk -n 10, kubectl -n default get cm p
 - 실행 중인 CI나 Docker 명령을 감지하거나 정리 후보가 바뀌면 17초 간격으로 최대 세 번 재확인한다. 계속 busy 또는 deferred면 다음 시간에 다시 확인한다. 용량 변동에는 다른 작업의 영향이 포함된다.
 - 확인 명령은 cd ~/pod-rebalancer 후 /usr/bin/python3 -B scripts/docker_cleanup.py 이다. --apply 없이는 삭제하지 않는다. journalctl -t pod-rebalancer-docker -n 10으로 상태와 제거 수, 정리 전후 바이트를 확인한다. 오류 시 Docker 권한과 cron 실행 계정 및 사용자 systemd 상태를 확인한다.
 - 중지하려면 crontab -e에서 docker_cleanup.py가 포함된 한 줄만 해제한다. 기존 디스크 보고용 행은 보존한다. 설치 전 백업은 ~/pod-rebalancer/crontab.before-docker-20261221이다. 삭제된 빌드 중간 이미지는 필요 시 재빌드한다. 운영 CronJob을 수동 실행하면 Pod가 재배치될 수 있으므로 이 작업 검증에는 사용하지 않는다.
+
+### PRB-DISK-DEV · 2026-12-23 KST
+
+대표 승인으로 .211 기존 매시 45분 작업에 로컬 개발 이미지 정리를 추가했다.
+사용률 70% 이상에서만 실행하며 기존 무태그 정리와 같은 잠금을 사용한다.
+Harbor의 projectpartner, jeongsoftware-homepage, health, jeong-starter 프로젝트에 한해
+저장소별 최신 dev- 이미지 3개와 경계 시각 동률을 보존하고 생성 24시간 이상인 후보를 회차별 최대 12개 검사한다.
+동일 태그의 원격 digest, 단일 로컬 태그와 digest, 이미지 ID, 실행·중지 컨테이너 참조 여부를 확인한다.
+불일치·조회 실패는 보존한다. 강제 삭제 없이 로컬 태그만 제거하며 원격 삭제 및 빌드 캐시 정리는 하지 않는다.
+dev_candidates, dev_verified, dev_removed, dev_unverified, dev_deferred를 기존 로그에서 확인한다.
+복구는 승인 후 disk.lock을 잡고 배포 전 백업으로 스크립트를 교체한다. 원격 이미지 복원은 digest로 pull한다.
