@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import time
+from datetime import datetime, timedelta, timezone
 
 import requests
 from requests import RequestException
@@ -35,6 +36,35 @@ def disk_lines():
             yield f"{label} 확인 불가"
 
 
+def codex_lines():
+    kst = timezone(timedelta(hours=9))
+    now = time.time()
+    try:
+        data = json.loads(os.environ["CODEX_SNAPSHOT"])
+        stamp = data["stamp"]
+        if type(stamp) is not int or not 0 <= now - stamp <= 1800:
+            raise ValueError
+        windows = data["windows"]
+        if not isinstance(windows, list) or not 1 <= len(windows) <= 2:
+            raise ValueError
+        lines = [f"[Codex 사용량] {datetime.fromtimestamp(stamp, kst):%m/%d %H:%M} KST 기준"]
+        for minutes, used, reset in windows:
+            if (type(minutes) is not int or not 0 < minutes <= 525600 or
+                    type(used) not in (int, float) or not 0 <= used <= 100 or
+                    type(reset) is not int or not now < reset <= stamp + minutes * 60 + 300):
+                raise ValueError
+            label = {10080: "주간", 300: "5시간"}.get(minutes, f"{minutes}분")
+            level = " · 주의" if used > 80 else ""
+            lines.append(f"{label} 사용 {used:g}% · 잔여 {100-used:g}%{level}")
+            lines.append(f"초기화 예정 {datetime.fromtimestamp(reset, kst):%m/%d %H:%M} KST")
+        count = data.get("credits")
+        if type(count) is int and 0 <= count <= 1000:
+            lines.append(f"무료 초기화 {count}회 보유")
+        return lines
+    except (ValueError, KeyError, TypeError, OverflowError, RecursionError, OSError):
+        return ["[Codex 사용량] 조회 불가 · 개발 PC 수집 상태 확인"]
+
+
 def rebalance_message(result: RebalanceResult, failed=False) -> str:
     timeout = any(item.status == "timeout" for item in result.skipped)
     level = "긴급" if failed else "주의" if timeout else "정보"
@@ -57,6 +87,7 @@ def rebalance_message(result: RebalanceResult, failed=False) -> str:
             *skipped_lines,
             f"[pod-rebalancer][디스크 점검][{environment}] 여유 20% 미만 시 점검",
             *disk_lines(),
+            *codex_lines(),
         ]
     )
 
