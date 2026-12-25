@@ -4,26 +4,27 @@ SQLite DB 두 개는 파일명이 같아도 별도 볼륨이다. 각 경로의 �
 
 | 대상 | 구조 및 초기화 | 가상 데이터 | 한 행의 의미 |
 |---|---|---|---|
-| 내부 관리자 | [admin](migration/admin/) | [admin](dev-seed/admin/) | checks.env 환경별 마지막 알림 상태 |
-| 공개 HTTPS 및 원본 | [public](migration/public/) | [public](dev-seed/public/) | public_checks.name 도메인 또는 인증서 이름별 마지막 상태 |
+| 내부 관리자 | [DDL](backend/admin/ddl/) · [DML](backend/admin/dml/) | [admin](test/seed/admin/) | checks.env 환경별 마지막 알림 상태 |
+| 공개 HTTPS 및 원본 | [DDL](backend/public/ddl/) · [DML](backend/public/dml/) | [public](test/seed/public/) | public_checks.name 도메인 또는 인증서 이름별 마지막 상태 |
 
 ## 적용 순서와 영향
 
 1. 적용 전 GitHub 커밋, SQL 버전, 환경과 대상 볼륨, 기존 스키마와 백업을 확인한다.
    운영 DB 접근과 적용은 건별 승인 대상이다. 이 디렉터리를 일괄 실행하지 않는다.
-2. migration의 V001은 현행 구조를 기록한 기준 DDL이다. 빈 DB에 테이블 하나를 만들고
+2. backend/<업무>/ddl의 V001은 현행 구조를 기록한 기준 DDL이다. 빈 DB에 테이블 하나를 만들고
    데이터는 추가하지 않는다. 기존 테이블의 구조를 교정하지 않으므로 불일치하면 중단한다.
 3. V002는 선택 사항이다. 누락된 단일 키의 빈 JSON 상태만 초기화한다.
    SQLite 바인딩으로 admin은 :env, public은 :name을 제공한다. 기존 키는 변경하지 않는다.
    영향은 0~1행이다. 최초 관찰과 동일하게 처리하며 과거 발송 이력을 복원하지 않는다.
-4. dev-seed의 V001은 빈 테스트 DB에 구조 V001 적용 후에만 사용한다.
+4. test/seed의 V001은 빈 테스트 DB에 구조 V001 적용 후에만 사용한다.
    대상별 가상 상태 2행을 추가하고 재실행 시 기존 키는 건너뛴다. 운영 이미지에 포함하지 않는다.
 5. 트랜잭션에서 행 수, 기본 키, JSON과 무결성을 검증한 뒤 커밋한다. 실패 시 롤백한다.
    커밋 이후 복구는 별도 승인 후 해당 DB의 일관된 백업으로 수행한다.
 
 ## 변경 관리
 
-적용된 SQL은 수정하지 않고 같은 대상 폴더에 다음 V번호와 변경 이유를 추가한다.
+업무별 ddl과 dml은 하나의 버전 순서를 공유한다. 적용된 SQL은 수정하지 않고 다음 V번호와 변경 이유를 추가한다.
+가상 데이터는 별도 버전으로 관리한다. 별도 복구 SQL은 없으며 트랜잭션과 백업 복원을 사용한다.
 실제 데이터, 덤프, 계정, 연결 정보는 넣지 않는다. 일상적인 조회와 상태 저장은
 기존 Python 모듈에서 관리한다. 이번 변경은 운영 자동 적용이나 실행 경로를 추가하지 않는다.
 기존 코드의 CREATE TABLE IF NOT EXISTS는 그대로 남아 있다.
