@@ -1,4 +1,5 @@
-import ast
+import tempfile
+from app.schema import check_schema
 import json
 import sqlite3
 import unittest
@@ -37,12 +38,8 @@ class SqlHistory(unittest.TestCase):
                 init = (folder / "dml/V002__initialize_missing_state.sql").read_text(encoding="utf-8")
                 seed = (ROOT / "db/test/seed" / target / "V001__sample_states.sql").read_text(encoding="utf-8")
                 db.execute(ddl)
-                source = (ROOT / "app" / f"{module}.py").read_text(encoding="utf-8")
-                runtime = next(node.value for node in ast.walk(ast.parse(source))
-                               if isinstance(node, ast.Constant) and isinstance(node.value, str)
-                               and node.value.startswith(f"CREATE TABLE IF NOT EXISTS {table} "))
                 with closing(sqlite3.connect(":memory:")) as ref:
-                    ref.execute(runtime)
+                    check_schema(ref, target)
                     self.assertTrue(schema(db, table))
                     self.assertEqual(schema(db, table), schema(ref, table))
                 self.assertEqual(db.execute(seed).rowcount, 2)
@@ -59,3 +56,19 @@ class SqlHistory(unittest.TestCase):
                 db.rollback()
                 self.assertEqual(db.execute(f"SELECT * FROM {table} ORDER BY 1").fetchall(), before)
                 self.assertEqual(db.execute("PRAGMA integrity_check").fetchone(), ("ok",))
+
+    def test_persistent_schema_is_never_created_or_changed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fixture.db"
+            with closing(sqlite3.connect(path)) as db:
+                with self.assertRaises(RuntimeError):
+                    check_schema(db, "admin")
+                self.assertEqual(schema(db, "checks"), [])
+                db.execute((ROOT / "db/backend/admin/ddl/V001__create_checks.sql").read_text())
+                db.execute("INSERT INTO checks VALUES ('example', '{}')")
+                db.commit()
+            with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+                check_schema(db, "admin")
+                self.assertEqual(db.execute("SELECT * FROM checks").fetchall(), [("example", "{}")])
+                with self.assertRaises(RuntimeError):
+                    check_schema(db, "public")

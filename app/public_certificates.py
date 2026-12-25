@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives import hashes
 
 from app.certificates import KST
 from app.notifier import deliver
+from app.schema import check_schema
 
 ORIGINS = ("jeongsoftware-cert", "stellasoap-cert", "projectpartner-cert")
 PUBLIC = ("jeongsoftware.com", "www.jeongsoftware.com", "stellasoap.co.kr",
@@ -101,7 +102,7 @@ def monitor(db, send=deliver):
         targets.update(dict.fromkeys(ORIGINS, origin))
     if os.getenv("CHECK_PUBLIC_TLS") == "1":
         targets.update(dict.fromkeys(PUBLIC, edge))
-    db.execute("CREATE TABLE IF NOT EXISTS public_checks (name TEXT PRIMARY KEY, state TEXT)")
+    check_schema(db, "public")
     ok = True
     for name, read in targets.items():
         try:
@@ -128,5 +129,5 @@ def monitor(db, send=deliver):
 if __name__ == "__main__":
     import sqlite3
 
-    with sqlite3.connect("/state/certificates.db", timeout=30) as connection:
+    with sqlite3.connect("file:/state/certificates.db?mode=rw", uri=True, timeout=30) as connection:
         raise SystemExit(0 if monitor(connection) else 1)
