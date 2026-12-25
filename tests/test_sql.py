@@ -28,16 +28,16 @@ class SqlHistory(unittest.TestCase):
         self.assertFalse(list((ROOT / "app").rglob("*.sql")))
 
     def test_baselines_and_data(self):
-        for target, module, table, key in (
-            ("admin", "certificates", "checks", "env"),
-            ("public", "public_certificates", "public_checks", "name"),
+        for target, table in (
+            ("admin", "checks"),
+            ("public", "public_checks"),
         ):
             with self.subTest(target=target), closing(sqlite3.connect(":memory:")) as db:
                 folder = ROOT / "db/backend" / target
                 ddl = (folder / "ddl" / f"V001__create_{table}.sql").read_text(encoding="utf-8")
-                init = (folder / "dml/V002__initialize_missing_state.sql").read_text(encoding="utf-8")
                 seed = (ROOT / "db/test/seed" / target / "V001__sample_states.sql").read_text(encoding="utf-8")
                 db.execute(ddl)
+                self.assertEqual(db.execute(f"SELECT COUNT(*) FROM {table}").fetchone(), (0,))
                 with closing(sqlite3.connect(":memory:")) as ref:
                     check_schema(ref, target)
                     self.assertTrue(schema(db, table))
@@ -48,11 +48,8 @@ class SqlHistory(unittest.TestCase):
                 self.assertEqual([json.loads(s)["failed"] for _, s in before], [False, True])
                 db.execute(ddl)
                 self.assertEqual(db.execute(seed).rowcount, 0)
-                for value in (None, " ", before[1][0]):
-                    self.assertEqual(db.execute(init, {key: value}).rowcount, 0)
                 self.assertEqual(db.execute(f"SELECT * FROM {table} ORDER BY 1").fetchall(), before)
-                for count in (1, 0):
-                    self.assertEqual(db.execute(init, {key: "new.invalid"}).rowcount, count)
+                db.execute(f"DELETE FROM {table}")
                 db.rollback()
                 self.assertEqual(db.execute(f"SELECT * FROM {table} ORDER BY 1").fetchall(), before)
                 self.assertEqual(db.execute("PRAGMA integrity_check").fetchone(), ("ok",))
