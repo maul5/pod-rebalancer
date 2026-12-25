@@ -1,10 +1,6 @@
-"""?? Kubernetes Python client ??????.
+"""공식 Kubernetes Python 클라이언트로 클러스터 리소스를 조회하고 변경한다.
 
-???? ???? ??? ??? ?? ? ??? ???.
-? ??? ?????.
-- `app/adapters/kubectl_metrics.py`? kubectl ?? ??? ??? ?????.
-- ? ??? ??? Kubernetes ??? ??? Python client? ?????.
-"""
+노드 사용량 조회는 kubectl_metrics 모듈에서 별도로 처리한다."""
 
 from __future__ import annotations
 
@@ -22,7 +18,7 @@ SYSTEM_POD_PREFIXES = ('svclb-', 'local-path-provisioner', 'coredns', 'metrics-s
 
 
 class KubeApiGateway:
-    """?? Kubernetes Python client? ?? ???? ????????."""
+    """Kubernetes API를 통해 노드와 워크로드를 관리한다."""
 
     def __init__(self) -> None:
         self._load_config()
@@ -30,7 +26,7 @@ class KubeApiGateway:
         self.apps_api = client.AppsV1Api()
 
     def _load_config(self) -> None:
-        """???? ???? incluster ???, ?? ?? ??? kubeconfig? ?????."""
+        """클러스터 내부 인증을 우선하고 로컬 실행 시 kubeconfig를 사용한다."""
 
         try:
             config.load_incluster_config()
@@ -41,11 +37,7 @@ class KubeApiGateway:
         return len(self.core_api.list_node().items)
 
     def get_pod_candidates(self, namespace: str, node_name: str) -> list[PodCandidate]:
-        """?? ?? ?? ?? ?? ??? Deployment Pod ??? ?????.
-
-        owner reference, replica ?, ?? ?? ???? Kubernetes ?? ???
-        ???? ??? ??? ??? ?? ???.
-        """
+        """대상 노드에서 소유 관계와 복제본 수를 확인해 이동 가능한 Deployment Pod를 반환한다."""
 
         candidates: list[PodCandidate] = []
         for pod in self.core_api.list_namespaced_pod(namespace=namespace).items:
@@ -88,11 +80,7 @@ class KubeApiGateway:
         return deployment.spec.replicas or 0
 
     def get_deployment_pod_names(self, namespace: str, deployment_name: str) -> set[str]:
-        """Pod ??? ???? ?? Deployment? ?? Pod ??? ????? ?????.
-
-        ? ???? ?? ? ?? sibling Pod? ?? ? ?? ?? replacement Pod?
-        ???? ? ?????.
-        """
+        """교체 Pod를 구별하기 위해 삭제 전 같은 Deployment의 Pod 이름을 기록한다."""
 
         pod_names: set[str] = set()
         for pod in self.core_api.list_namespaced_pod(namespace=namespace).items:
@@ -126,7 +114,7 @@ class KubeApiGateway:
         existing_pod_names: set[str],
         timeout_seconds: int,
     ) -> tuple[bool, str]:
-        """?? ?? ?? ???? replacement Pod? Ready ? ??? ?????."""
+        """삭제 후 새로 생성된 교체 Pod가 Ready 상태가 될 때까지 기다린다."""
 
         deadline = time.time() + timeout_seconds
         while time.time() < deadline:
@@ -148,7 +136,7 @@ class KubeApiGateway:
         deleted_pod_name: str,
         existing_pod_names: set[str],
     ) -> str | None:
-        """?? Deployment? ?? ?? ??? Ready Pod ??? ?????."""
+        """해당 Deployment에서 새로 생성되어 Ready 상태가 된 Pod의 이름을 반환한다."""
 
         for pod in self.core_api.list_namespaced_pod(namespace=namespace).items:
             pod_name = pod.metadata.name if pod.metadata else None
@@ -164,7 +152,7 @@ class KubeApiGateway:
         return None
 
     def get_last_moved_deployments(self, namespace: str) -> set[str]:
-        """ConfigMap ???? ?? 1? ??? ?? ??? ?? ???."""
+        """직전 실행에서 이동한 Deployment 목록을 ConfigMap에서 읽는다."""
 
         try:
             config_map = self.core_api.read_namespaced_config_map(name=STATE_CONFIGMAP_NAME, namespace=namespace)
@@ -176,7 +164,7 @@ class KubeApiGateway:
         return {item for item in value.split(',') if item}
 
     def save_last_moved_deployments(self, namespace: str, deployments: list[str]) -> None:
-        """?? ???? ??? Deployment ??? ??? ?? ???? ? ? ?????."""
+        """다음 실행에서 제외할 수 있도록 이번에 이동한 Deployment 목록을 저장한다."""
 
         if settings.dry_run:
             return
