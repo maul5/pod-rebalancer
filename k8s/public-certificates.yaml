@@ -49,7 +49,7 @@ spec:
             seccompProfile: {type: RuntimeDefault}
           containers:
             - name: monitor
-              image: harbor.local/manager/pod-rebalancer@sha256:0e93dcc67a4053db00db8a338a94d30dd20f4e2c3eb32c078320e83266819360
+              image: harbor.local/manager/pod-rebalancer@sha256:a32cb8f2e6008d132c1e54fc9b5469818ddd1244f138d10fdd3608d22481aee3
               command: ["python", "-m", "app.public_certificates"]
               securityContext:
                 allowPrivilegeEscalation: false
