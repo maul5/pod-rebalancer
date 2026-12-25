@@ -13,5 +13,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
+COPY db/backend/admin/ddl/V001__create_checks.sql ./db/backend/admin/ddl/
+COPY db/backend/public/ddl/V001__create_public_checks.sql ./db/backend/public/ddl/
 
 CMD ["python", "-m", "app.main"]

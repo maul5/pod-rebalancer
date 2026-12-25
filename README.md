@@ -1,5 +1,7 @@
 # pod-rebalancer
 
+[인증서 상태 DB 관리 기준 및 적용 순서](db/README.md)
+
 Kubernetes(k3s) 환경에서 노드의 CPU와 메모리 사용률을 기준으로 Pod를 순차 재배치해 클러스터의 자원 균형을 유지합니다.
 
 ## 주요 기능과 동작 방식

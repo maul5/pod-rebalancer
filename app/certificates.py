@@ -12,6 +12,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes
 
 from app.notifier import deliver
+from app.schema import check_schema
 
 DOMAIN = "admin.jeongsoftware.com"
 KST = timezone(timedelta(hours=9))
@@ -81,7 +82,7 @@ def decide(env, previous, leaf, now):
 
 
 def run(db, targets, read=observe, send=deliver, clock=lambda: datetime.now(KST)):
-    db.execute("CREATE TABLE IF NOT EXISTS checks (env TEXT PRIMARY KEY, state TEXT)")
+    check_schema(db, "admin")
     ok = True
     for env, value in targets.items():
         try:
@@ -106,5 +107,5 @@ def run(db, targets, read=observe, send=deliver, clock=lambda: datetime.now(KST)
 
 if __name__ == "__main__":
     targets = {"개발": os.getenv("ADMIN_DEV_TLS", "dev"), "운영": os.getenv("ADMIN_PROD_TLS", "prod")}
-    with sqlite3.connect("/state/certificates.db", timeout=30) as db:
+    with sqlite3.connect("file:/state/certificates.db?mode=rw", uri=True, timeout=30) as db:
         raise SystemExit(0 if run(db, targets) else 1)
