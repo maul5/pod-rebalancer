@@ -3,8 +3,3 @@ __pycache__/
 .pytest_cache/
 .venv/
 .env
-*.db
-*.db-*
-*.sqlite
-*.sqlite3
-*.sqlite*-*
