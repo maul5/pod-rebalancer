@@ -30,3 +30,19 @@ SQLite DB 두 개는 파일명이 같아도 별도 볼륨이다. 각 경로의 �
 기존 코드의 CREATE TABLE IF NOT EXISTS는 그대로 남아 있다.
 
 격리 검증: 저장소 루트에서 python -B -m unittest discover -s tests -p test_sql.py
+
+## STD-001 v1.15 전환 기록
+
+2026-12-25 기준 원본 7efa13a와 [경로 전환 커밋 0da1337](https://github.com/maul5/pod-rebalancer/commit/0da13371a0ce864c6fdc1854b39007e69991664b)을 대조했다.
+아래 6개 파일은 모두 무시 규칙 없음, Git 추적 및 커밋 완료, GitHub main 게시 확인,
+작업본 미반영 변경 없음, 이전 버전과 내용 동일이다.
+
+| 종류 | 경로 (admin, public 각각 1개) | 버전 | 격리 SQLite 검증 | 실제 개발·운영 DB 적용 |
+|---|---|---|---|---|
+| DDL | backend/{admin,public}/ddl/ | V001 | 기존 Python 구조와 일치 | 미실행 |
+| DML | backend/{admin,public}/dml/ | V002 | 중복 방지·롤백 확인 | 미실행 |
+| 가상 자료 | test/seed/{admin,public}/ | V001 | 각 2행, 반복 실행 추가 0행 | 미실행 |
+
+저장 경로만 전환했다. 기존 Dockerfile과 JEONG-CI는 app 소스를 사용하며 db 파일은 읽지 않는다.
+Python 내장 초기 DDL을 파일 로딩으로 교체하는 작업은 CI 허용 경로 변경과 격리 이미지 검증 전까지 보류한다.
+운영 이미지나 DB가 이 커밋으로 전환된 것은 아니다.
